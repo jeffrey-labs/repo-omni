@@ -89,13 +89,14 @@ find . -maxdepth 1 -mindepth 1 \
 echo '```'
 
 echo ""
-echo "### Subdirectories (Depth 2, Directories Only)"
+echo "### Subdirectories (Depth 2, Directories Only, max 6 per top-level dir)"
 echo '```text'
 find . -maxdepth 2 -mindepth 2 -type d \
   | { grep -Ev "$PRUNE_REGEX" || true; } \
   | sed 's|^\./||' \
   | sort \
-  | head -n 80
+  | awk -F/ '{ if (++seen[$1] <= 6) print }' \
+  | head -n 90
 echo '```'
 
 # ---------------------------------------------------------------------------
@@ -104,8 +105,9 @@ echo '```'
 echo ""
 echo "## 3. Build, Runtime & CI Manifests"
 CORE_MANIFESTS="$(printf '%s\n' "$ALL_FILES" | grep -Ei \
-  '(^|/)(README[^/]*|CONTRIBUTING[^/]*|ARCHITECTURE[^/]*|CHANGELOG[^/]*|Makefile|GNUmakefile|Justfile|Taskfile\.ya?ml|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml|package\.json|pnpm-workspace\.yaml|turbo\.json|nx\.json|tsconfig\.json|Cargo\.toml|go\.mod|go\.work|pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.txt|Pipfile|pom\.xml|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|CMakeLists\.txt|meson\.build|BUILD(\.bazel)?|WORKSPACE(\.bazel)?|flake\.nix|shell\.nix|Gemfile|composer\.json|mix\.exs|pubspec\.yaml|Package\.swift|Procfile|fly\.toml|vercel\.json|netlify\.toml)$' \
-  | { grep -Ev '(^|/)(test|tests|fixtures|examples|documentation/static|node_modules)/' || true; } \
+  '(^|/)(README[^/]*|CONTRIBUTING[^/]*|ARCHITECTURE[^/]*|CHANGELOG[^/]*|Makefile|GNUmakefile|Kbuild|Kconfig|Justfile|Taskfile\.ya?ml|Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml|package\.json|pnpm-workspace\.yaml|turbo\.json|nx\.json|tsconfig\.json|Cargo\.toml|go\.mod|go\.work|pyproject\.toml|setup\.py|setup\.cfg|requirements[^/]*\.txt|Pipfile|pom\.xml|build\.gradle(\.kts)?|settings\.gradle(\.kts)?|CMakeLists\.txt|meson\.build|BUILD(\.bazel)?|WORKSPACE(\.bazel)?|flake\.nix|shell\.nix|Gemfile|composer\.json|mix\.exs|pubspec\.yaml|Package\.swift|Procfile|fly\.toml|vercel\.json|netlify\.toml)$' \
+  | { grep -Ev '(^|/)(test|tests|fixtures|examples|Documentation|documentation|docs|node_modules)/' || true; } \
+  | awk -F/ '{ if (NF == 1 || ++seen[$1] <= 8) print }' \
   | sort | head -n 50 || true)"
 
 if [ -n "$CORE_MANIFESTS" ]; then
@@ -139,13 +141,14 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Largest Source Files (Top 10 by line count, excluding lock/minified/data)
+# 5. Largest Source Files (Top 10 by line count, excluding lock/minified/docs)
 # ---------------------------------------------------------------------------
 echo ""
 echo "## 5. Largest Source Files (Top 10 by Lines)"
 printf '%s\n' "$ALL_FILES" \
-  | { grep -Eiv '\.(lock|sum|min\.js|min\.css|map|svg|png|jpg|jpeg|gif|ico|webp|mp4|mov|webm|pdf|zip|tar|gz|woff2?|ttf|eot|wasm|bin|exe|dll|so|dylib|sqlite|db|parquet|csv|tsv|json|snap|pb\.go|md|mdx|txt)$' || true; } \
-  | { grep -Eiv '(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|poetry\.lock|uv\.lock|generated/)' || true; } \
+  | { grep -Eiv '\.(lock|sum|min\.js|min\.css|map|svg|png|jpg|jpeg|gif|ico|webp|mp4|mov|webm|pdf|zip|tar|gz|woff2?|ttf|eot|wasm|bin|exe|dll|so|dylib|sqlite|db|parquet|csv|tsv|json|snap|pb\.go|md|mdx|rst|adoc|org|txt)$' || true; } \
+  | { grep -Eiv '(^|/)(Documentation|documentation|docs|generated|CREDITS|MAINTAINERS)(/|$)' || true; } \
+  | { grep -Eiv '(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|poetry\.lock|uv\.lock)' || true; } \
   | head -n 1500 \
   | while IFS= read -r f; do
       if [ -f "$f" ]; then
@@ -164,20 +167,24 @@ echo ""
 echo "## 6. Git Archaeology"
 if is_git_repo && [ "${COMMIT_COUNT:-0}" -gt 0 ]; then
   echo "### 6.1 Genesis Commits (Earliest Blueprint)"
-  GENESIS_SHAS="$(git rev-list --reverse HEAD 2>/dev/null | head -n 5 || true)"
-  if [ -n "$GENESIS_SHAS" ]; then
-    printf '%s\n' "$GENESIS_SHAS" | while IFS= read -r sha; do
-      git show -s --format="- \`%h\` (%ad) %s" --date=short "$sha" 2>/dev/null || true
-    done
-  fi
+  if [ "${IS_SHALLOW:-false}" = "true" ]; then
+    echo "- (Skipped: shallow clone — true genesis commits unavailable)"
+  else
+    GENESIS_SHAS="$(git rev-list --reverse HEAD 2>/dev/null | head -n 5 || true)"
+    if [ -n "$GENESIS_SHAS" ]; then
+      printf '%s\n' "$GENESIS_SHAS" | while IFS= read -r sha; do
+        git show -s --format="- \`%h\` (%ad) %s" --date=short "$sha" 2>/dev/null || true
+      done
+    fi
 
-  FIRST_COMMIT="$(printf '%s\n' "$GENESIS_SHAS" | head -n 1 || true)"
-  if [ -n "$FIRST_COMMIT" ]; then
-    echo ""
-    echo "**Files in initial commit (\`${FIRST_COMMIT:0:7}\`, capped at 25):**"
-    git diff-tree --root --no-renames --no-commit-id --name-only -r "$FIRST_COMMIT" 2>/dev/null \
-      | head -n 25 \
-      | awk '{ printf "- `%s`\n", $0 }'
+    FIRST_COMMIT="$(printf '%s\n' "$GENESIS_SHAS" | head -n 1 || true)"
+    if [ -n "$FIRST_COMMIT" ]; then
+      echo ""
+      echo "**Files in initial commit (\`${FIRST_COMMIT:0:7}\`, capped at 25):**"
+      git diff-tree --root --no-renames --no-commit-id --name-only -r "$FIRST_COMMIT" 2>/dev/null \
+        | head -n 25 \
+        | awk '{ printf "- `%s`\n", $0 }'
+    fi
   fi
 
   echo ""
