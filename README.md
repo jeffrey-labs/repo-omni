@@ -2,6 +2,8 @@
 
 > **A language-agnostic Agent Skill to understand any unfamiliar open-source repo fast and thoroughly — from architecture & build logic to core flows.**
 
+English | [简体中文](./README.zh-CN.md)
+
 Most AI summaries of an unfamiliar repository fail in one of two ways: they either parrot the `README` superficially, or dump a wall of file-by-file descriptions you forget five minutes later.
 
 **RepoOmni** encodes a repeatable, evidence-grounded onboarding workflow for coding agents (Antigravity, Claude Code, Cursor, Codex, etc.) powered by a zero-dependency reconnaissance script and a cognitive-memory-first output design: **2 High-Value Diagrams + 5 Memory Accelerators**.
@@ -60,8 +62,8 @@ Open any unfamiliar open-source repository in your AI coding agent and ask natur
 - *"Explain this repo from architecture & build logic to core flows."*
 - *"Onboard me to this codebase."*
 - *"Give me a 3-minute overview of this project."* *(triggers L1 quick mode)*
-- *"带我看懂这个开源项目，讲清楚架构、构建逻辑和核心流程。"*
-- *"源码导读：剖析这个仓库的核心实现原理。"*
+- *"Walk me through the architecture, build pipeline, and core execution paths of this repo."*
+- *"Deep dive into this repository and show me where to start making changes."*
 
 After receiving the default **L1 + L2** report, pick any suggested thread to enter **L3 Interactive Deep Dive**.
 
@@ -78,6 +80,7 @@ repo-omni/
 │   ├── report-template.md          # L1 / L2 structured report blueprint & L3 interactive guide
 │   └── heuristics.md               # Language-agnostic archetype, build-truth & 20/80 reading heuristics
 ├── README.md
+├── README.zh-CN.md
 └── LICENSE
 ```
 
